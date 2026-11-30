@@ -168,8 +168,13 @@
   <button data-tab="agenda">Agenda</button>
   <button data-tab="productos">Productos</button>
   <button data-tab="negocio">Negocio</button>
+  <button data-tab="admin" id="adminTabBtn" style="display:none">Admin</button>
 </nav>
 <main>
+  <div class="card" id="suspendedBanner" style="display:none; border:2px solid var(--danger)">
+    <h3 style="color:var(--danger)">⏸️ Tu tienda está suspendida</h3>
+    <p class="hint">Por ahora tus clientes no pueden ver tu catálogo ni hacer pedidos, y no puedes editar tu tienda. Esto pasa cuando vence la mensualidad del servicio. Ponte en contacto con <b>XG Digital</b> para reactivarla.</p>
+  </div>
   <!-- TIENDA -->
   <section class="view active" id="view-tienda">
     <div class="card" id="guideCard" style="display:none">
@@ -338,12 +343,24 @@
     <div class="card">
       <h3>Cuenta</h3>
       <p class="hint">Sesión iniciada como <b id="userEmail"></b></p>
+      <p class="hint" id="planInfo"></p>
       <button class="btn danger block" id="signOut">Cerrar sesión</button>
     </div>
     <div class="card">
       <h3>Acerca de</h3>
       <p class="hint">Mi Tienda Digital V2 — XG Digital. Catálogo con precios, disponibilidad y tiempos de entrega; pedidos y cotizaciones por WhatsApp; agenda de entregas y actividades. Los datos viven en la nube, con una cuenta por negocio.</p>
       <p class="hint"><b>Avisos:</b> los precios y la disponibilidad mostrados en el catálogo están sujetos a cambio sin previo aviso y se confirman con el negocio al momento del pedido. La página pública no pide datos personales a los clientes: el pedido se hace por WhatsApp directamente con el negocio. La información de cada tienda se guarda en la base de datos del servicio (Firebase / Google Cloud) y solo su dueño puede administrarla con su cuenta; XG Digital no vende ni cede los datos de los negocios ni de sus clientes.</p>
+    </div>
+  </section>
+
+  <!-- ADMIN (solo XG Digital) -->
+  <section class="view" id="view-admin">
+    <div class="card">
+      <h3>Panel de control — XG Digital</h3>
+      <p class="hint">Aquí controlas las tiendas de tus clientes: anota hasta cuándo pagó cada una y suspéndela si no paga. Al suspender, sus clientes dejan de ver el catálogo y el dueño no puede editar hasta reactivarla. El control de cobros (quién pagó y cuánto) llévalo en MiSuscripción, con cada dueño como cliente de mensualidad.</p>
+      <div id="adminStoreList"></div>
+      <div class="empty" id="adminEmpty" style="display:none">Todavía no hay tiendas registradas.</div>
+      <button class="btn ghost block" id="adminRefresh">Actualizar lista</button>
     </div>
   </section>
 </main>
@@ -408,6 +425,12 @@ var storeSlug = null;
 var storeLoaded = false;         // ya llegó el primer snapshot de la tienda
 var unsubs = [];                 // funciones para cancelar onSnapshot
 var snapErrShown = {};           // evita repetir el toast de error por listener
+
+/* ---------- Suscripción de la tienda (control de XG Digital) ---------- */
+var ADMIN_EMAIL = "ggarmar72@gmail.com";   // única cuenta que ve la pestaña Admin
+var isAdminUser = false;
+var planStatus = "activa";                 // "activa" | "suspendida" (sin campo = activa)
+var paidUntil = "";                        // "YYYY-MM-DD" o ""
 
 var state = {
   business: { name:"", whatsapp:"", hours:"", location:"", welcome:"", logo:null },
@@ -502,12 +525,13 @@ function clearUnsubs(){
   unsubs = [];
   snapErrShown = {};
 }
-function persistProduct(p){ if (MODE !== "owner" || !storeId) return; col("products").doc(p.id).set(stripId(p), { merge:true }).catch(dbFail); }
-function removeProductDoc(id){ if (MODE !== "owner" || !storeId) return; col("products").doc(id).delete().catch(dbFail); }
-function persistOrder(o){ if (MODE !== "owner" || !storeId) return; col("orders").doc(o.id).set(stripId(o), { merge:true }).catch(dbFail); }
-function removeOrderDoc(id){ if (MODE !== "owner" || !storeId) return; col("orders").doc(id).delete().catch(dbFail); }
-function persistActivity(a){ if (MODE !== "owner" || !storeId) return; col("activities").doc(a.id).set(stripId(a), { merge:true }).catch(dbFail); }
-function removeActivityDoc(id){ if (MODE !== "owner" || !storeId) return; col("activities").doc(id).delete().catch(dbFail); }
+function canWrite(){ return MODE === "owner" && !!storeId && planStatus !== "suspendida"; }
+function persistProduct(p){ if (!canWrite()) return; col("products").doc(p.id).set(stripId(p), { merge:true }).catch(dbFail); }
+function removeProductDoc(id){ if (!canWrite()) return; col("products").doc(id).delete().catch(dbFail); }
+function persistOrder(o){ if (!canWrite()) return; col("orders").doc(o.id).set(stripId(o), { merge:true }).catch(dbFail); }
+function removeOrderDoc(id){ if (!canWrite()) return; col("orders").doc(id).delete().catch(dbFail); }
+function persistActivity(a){ if (!canWrite()) return; col("activities").doc(a.id).set(stripId(a), { merge:true }).catch(dbFail); }
+function removeActivityDoc(id){ if (!canWrite()) return; col("activities").doc(id).delete().catch(dbFail); }
 
 /* ---------- Suscripciones en tiempo real ---------- */
 function subscribeProducts(){
@@ -541,12 +565,14 @@ function subscribeOwnerStore(){
   unsubs.push(storeRef().onSnapshot(function(snap){
     if (!snap.exists) return;
     var d = snap.data();
+    planStatus = d.planStatus || "activa";
+    paidUntil = d.paidUntil || "";
     state.business = {
       name: d.name || "", whatsapp: d.whatsapp || "", hours: d.hours || "",
       location: d.location || "", welcome: d.welcome || "", logo: d.logo || null
     };
     storeSlug = d.slug || storeSlug;
-    renderHeader(); renderPublicLink();
+    renderHeader(); renderPublicLink(); renderPlanState();
     if (!storeLoaded){
       storeLoaded = true;
       pendingLogo = state.business.logo;
@@ -632,7 +658,9 @@ function initOwnerMode(){
     clearUnsubs();
     storeLoaded = false;
     storeId = null; storeSlug = null;
-    if (!user){ setAuthMode("login"); showAuth(); return; }
+    if (!user){ isAdminUser = false; document.getElementById("adminTabBtn").style.display = "none"; setAuthMode("login"); showAuth(); return; }
+    isAdminUser = (user.email || "").toLowerCase() === ADMIN_EMAIL;
+    document.getElementById("adminTabBtn").style.display = isAdminUser ? "" : "none";
     document.getElementById("userEmail").textContent = user.email || "";
     findMyStore();
   });
@@ -664,9 +692,10 @@ function createStore(){
       slug = s;
       storeId = slug; storeSlug = slug; // el ID de la tienda es su propio slug (único)
       var data = {
-        ownerUid: currentUser.uid, name: name, slug: slug,
+        ownerUid: currentUser.uid, ownerEmail: currentUser.email || "", name: name, slug: slug,
         whatsapp: "", hours: "", location: "",
         welcome: "Catálogo y pedidos por WhatsApp", logo: null,
+        planStatus: "activa", paidUntil: "",
         seq: 1, createdAt: Date.now()
       };
       return storeRef().set(data);
@@ -709,6 +738,10 @@ function initClientMode(slug){
     .then(function(snap){
       if (!snap || !snap.exists) throw new Error("tienda-no-encontrada");
       var d = snap.data();
+      if ((d.planStatus || "activa") === "suspendida"){
+        showLoading("Esta tienda está temporalmente suspendida. Si necesitas algo del negocio, contáctalo por otro medio.", true);
+        return;
+      }
       state.business = {
         name: d.name || "", whatsapp: d.whatsapp || "", hours: d.hours || "",
         location: d.location || "", welcome: d.welcome || "", logo: d.logo || null
@@ -744,6 +777,7 @@ function switchTab(name){
   for (var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-tab")===name); }
   var views = document.querySelectorAll(".view");
   for (var j=0;j<views.length;j++){ views[j].classList.toggle("active", views[j].id==="view-"+name); }
+  if (name === "admin") loadAdminStores();
   window.scrollTo(0,0);
 }
 
@@ -1272,6 +1306,7 @@ function fillBusinessForm(){
   document.getElementById("bWelcome").value = b.welcome || "";
 }
 function saveBusiness(){
+  if (planStatus === "suspendida"){ toast("Tu tienda está suspendida. Reactívala con XG Digital para poder editar."); return; }
   var data = {
     name: document.getElementById("bName").value.trim(),
     whatsapp: document.getElementById("bWhats").value.trim(),
@@ -1349,12 +1384,69 @@ function exportData(){
   toast("Copia descargada.");
 }
 
+/* ---------- Estado de suscripción y panel Admin (XG Digital) ---------- */
+function renderPlanState(){
+  var banner = document.getElementById("suspendedBanner");
+  if (banner) banner.style.display = (MODE === "owner" && planStatus === "suspendida") ? "block" : "none";
+  var info = document.getElementById("planInfo");
+  if (info){
+    info.innerHTML = "Estado de tu tienda: <b>" + (planStatus === "suspendida" ? "Suspendida" : "Activa") + "</b>"
+      + (paidUntil ? " · Pagado hasta: <b>" + esc(paidUntil) + "</b>" : "");
+  }
+}
+function loadAdminStores(){
+  if (!isAdminUser) return;
+  var list = document.getElementById("adminStoreList");
+  list.innerHTML = "<p class='hint'>Cargando tiendas…</p>";
+  db.collection("stores").get()
+    .then(function(qs){
+      var rows = [];
+      qs.forEach(function(doc){ var d = doc.data(); d._id = doc.id; rows.push(d); });
+      rows.sort(function(a,b){ return String(a.name||"").localeCompare(String(b.name||"")); });
+      document.getElementById("adminEmpty").style.display = rows.length ? "none" : "block";
+      list.innerHTML = "";
+      rows.forEach(function(d){
+        var st = d.planStatus || "activa";
+        var card = document.createElement("div");
+        card.style.cssText = "border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px";
+        card.innerHTML =
+          "<b>" + esc(d.name || "(sin nombre)") + "</b> " +
+          "<span class='hint'>" + esc(d.slug || d._id) + (d.ownerEmail ? " · " + esc(d.ownerEmail) : "") + "</span><br>" +
+          "<span class='hint'>Estado: <b>" + (st === "suspendida" ? "⏸️ Suspendida" : "✅ Activa") + "</b>" +
+          (d.paidUntil ? " · Pagado hasta: " + esc(d.paidUntil) : "") + "</span>" +
+          "<div class='row' style='margin-top:8px; gap:8px'>" +
+            "<select class='status-sel adm-status'>" +
+              "<option value='activa'" + (st === "activa" ? " selected" : "") + ">Activa</option>" +
+              "<option value='suspendida'" + (st === "suspendida" ? " selected" : "") + ">Suspendida</option>" +
+            "</select>" +
+            "<input type='date' class='adm-until' value='" + esc(d.paidUntil || "") + "' style='width:auto'>" +
+            "<button class='btn brand adm-save' style='width:auto; padding:8px 14px'>Guardar</button>" +
+          "</div>";
+        (function(docId, cardEl){
+          cardEl.querySelector(".adm-save").addEventListener("click", function(){
+            var newStatus = cardEl.querySelector(".adm-status").value;
+            var newUntil = cardEl.querySelector(".adm-until").value || "";
+            db.collection("stores").doc(docId).set({ planStatus: newStatus, paidUntil: newUntil }, { merge: true })
+              .then(function(){ toast("Tienda actualizada: " + newStatus + "."); loadAdminStores(); })
+              .catch(function(e){ if (window.console) console.error(e); toast("No se pudo guardar. Revisa tu conexión."); });
+          });
+        })(d._id, card);
+        list.appendChild(card);
+      });
+    })
+    .catch(function(e){
+      if (window.console) console.error(e);
+      list.innerHTML = "<p class='hint'>No se pudo cargar la lista de tiendas. Revisa tu conexión.</p>";
+    });
+}
+
 /* ---------- Arranque ---------- */
 function renderAll(){ renderHeader(); renderGuide(); renderChips(); renderGrid(); renderCart(); renderCartBadge(); renderAdmin(); renderOrders(); renderAgenda(); }
 function wireEvents(){
   var btns = document.querySelectorAll("nav.tabs button");
   for (var i=0;i<btns.length;i++){ (function(b){ b.addEventListener("click", function(){ switchTab(b.getAttribute("data-tab")); }); })(btns[i]); }
   document.getElementById("searchInput").addEventListener("input", renderGrid);
+  document.getElementById("adminRefresh").addEventListener("click", loadAdminStores);
   document.getElementById("sortSelect").addEventListener("change", function(){ sortMode = this.value; renderGrid(); });
   document.getElementById("dismissGuide").addEventListener("click", function(){ state.meta.guideOff = true; renderGuide(); });
   document.getElementById("loadExamples").addEventListener("click", loadExamples);
