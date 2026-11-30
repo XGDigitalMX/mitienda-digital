@@ -123,8 +123,25 @@
 <main>
   <!-- TIENDA -->
   <section class="view active" id="view-tienda">
+    <div class="card" id="guideCard" style="display:none">
+      <h3>Guía rápida — así se prueba tu tienda</h3>
+      <ol style="margin:0; padding-left:20px; font-size:14px; line-height:1.55">
+        <li><b>Negocio:</b> pon el nombre de tu tienda, tu WhatsApp y tu logotipo.</li>
+        <li><b>Productos:</b> agrega tus productos con foto, precio e inventario.</li>
+        <li><b>Tienda:</b> ábrela como cliente, arma un pedido y envíalo a tu WhatsApp.</li>
+      </ol>
+      <button class="btn ghost block" id="dismissGuide">Entendido, no mostrar de nuevo</button>
+    </div>
     <input class="search" id="searchInput" type="text" placeholder="Buscar productos...">
     <div class="chips" id="catChips"></div>
+    <div class="row" style="margin-top:6px">
+      <select id="sortSelect">
+        <option value="recent">Orden: recientes</option>
+        <option value="az">Orden: A–Z</option>
+        <option value="priceAsc">Orden: precio, menor a mayor</option>
+        <option value="priceDesc">Orden: precio, mayor a menor</option>
+      </select>
+    </div>
     <div class="grid" id="productGrid"></div>
     <div class="empty" id="tiendaEmpty" style="display:none">No hay productos que mostrar. Agrega el primero en la pestaña Productos.</div>
   </section>
@@ -211,6 +228,7 @@
       <button class="btn brand block" id="saveProduct">Guardar producto</button>
       <button class="btn ghost block" id="cancelEdit" style="display:none">Cancelar edición</button>
     </div>
+    <button class="btn ghost block" id="loadExamples" style="margin:-2px 0 12px">Cargar productos de ejemplo</button>
     <div class="card">
       <h3>Mis productos (<span id="prodCount">0</span>)</h3>
       <div id="adminList"></div>
@@ -241,7 +259,9 @@
     <div class="card">
       <h3>Respaldo</h3>
       <p class="hint">Tus datos se guardan en este dispositivo. Exporta un respaldo de vez en cuando para no perder tu catálogo.</p>
+      <p class="hint" id="backupNote"></p>
       <button class="btn ghost block" id="exportData">Exportar respaldo (JSON)</button>
+      <button class="btn ghost block" id="shareData">Compartir respaldo (WhatsApp u otra app)</button>
       <label>Importar respaldo</label>
       <input type="file" id="importFile" accept="application/json">
       <button class="btn danger block" id="wipeData">Borrar todo y empezar de cero</button>
@@ -277,6 +297,7 @@
 var LS_KEY = "xg-mitienda-v1";
 var state = null;
 var currentCategory = "Todo";
+var sortMode = "recent";
 var modalProductId = null;
 var modalQty = 1;
 var pendingPhoto = null; // dataURL de la foto en el formulario
@@ -298,17 +319,21 @@ function photoHTML(p, cls){
 function tagLabel(a){ return a==="disponible" ? "Disponible" : (a==="bajo-pedido" ? "Bajo pedido" : "Agotado"); }
 function effAvail(p){ return (p.stock !== null && typeof p.stock !== "undefined" && p.stock <= 0) ? "agotado" : p.availability; }
 
+function exampleProducts(){
+  return [
+    { id:uid(), name:"Producto de ejemplo 1", price:499, category:"General", availability:"disponible", delivery:"Entrega inmediata", desc:"Este es un producto de ejemplo. Edítalo o bórralo desde la pestaña Productos y agrega los tuyos.", photo:null, stock:4 },
+    { id:uid(), name:"Producto de ejemplo 2", price:1299, category:"General", availability:"bajo-pedido", delivery:"Se fabrica en 5 días", desc:"Segundo ejemplo: así se ve un producto bajo pedido, con su tiempo de fabricación.", photo:null, stock:null },
+    { id:uid(), name:"Producto de ejemplo 3", price:250, category:"General", availability:"agotado", delivery:"—", desc:"Tercer ejemplo: producto agotado. En la tienda se muestra pero no se puede agregar al carrito.", photo:null, stock:null }
+  ];
+}
 function seed(){
   return {
     business: { name:"Mi Tienda (ejemplo)", whatsapp:"", hours:"Lun a Sáb 9:00 a 19:00", location:"Santiago, N.L.", welcome:"Catálogo y pedidos por WhatsApp", logo:null },
-    products: [
-      { id:uid(), name:"Producto de ejemplo 1", price:499, category:"General", availability:"disponible", delivery:"Entrega inmediata", desc:"Este es un producto de ejemplo. Edítalo o bórralo desde la pestaña Productos y agrega los tuyos.", photo:null, stock:4 },
-      { id:uid(), name:"Producto de ejemplo 2", price:1299, category:"General", availability:"bajo-pedido", delivery:"Se fabrica en 5 días", desc:"Segundo ejemplo: así se ve un producto bajo pedido, con su tiempo de fabricación.", photo:null, stock:null },
-      { id:uid(), name:"Producto de ejemplo 3", price:250, category:"General", availability:"agotado", delivery:"—", desc:"Tercer ejemplo: producto agotado. En la tienda se muestra pero no se puede agregar al carrito.", photo:null, stock:null }
-    ],
+    products: exampleProducts(),
     cart: [],
     orders: [],
-    seq: 1
+    seq: 1,
+    meta: { lastBackup: 0, guideOff: false }
   };
 }
 function load(){
@@ -321,6 +346,9 @@ function load(){
   if (typeof state.business.logo === "undefined") state.business.logo = null;
   if (!Array.isArray(state.orders)) state.orders = [];
   if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
+  if (!state.meta || typeof state.meta !== "object") state.meta = { lastBackup: 0, guideOff: false };
+  if (typeof state.meta.guideOff === "undefined") state.meta.guideOff = false;
+  if (typeof state.meta.lastBackup === "undefined") state.meta.lastBackup = 0;
   state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
 }
 function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){ toast("No se pudo guardar: memoria llena. Prueba con fotos más ligeras."); } }
@@ -355,6 +383,14 @@ function switchTab(name){
 }
 
 /* ---------- Tienda ---------- */
+function renderGuide(){
+  document.getElementById("guideCard").style.display = state.meta.guideOff ? "none" : "block";
+}
+function loadExamples(){
+  state.products = exampleProducts().concat(state.products);
+  save(); renderChips(); renderGrid(); renderAdmin();
+  toast("Productos de ejemplo cargados. Edítalos o bórralos cuando quieras.");
+}
 function categories(){
   var seen = {}, out = ["Todo"];
   state.products.forEach(function(p){ var c = (p.category||"General").trim() || "General"; if (!seen[c]){ seen[c]=1; out.push(c); } });
@@ -375,12 +411,18 @@ function renderGrid(){
   var q = (document.getElementById("searchInput").value || "").toLowerCase();
   var grid = document.getElementById("productGrid");
   grid.innerHTML = "";
-  var shown = 0;
+  var matched = [];
   state.products.forEach(function(p){
     var cat = (p.category||"General").trim() || "General";
     if (currentCategory !== "Todo" && cat !== currentCategory) return;
     if (q && (p.name+" "+(p.desc||"")+" "+cat).toLowerCase().indexOf(q) === -1) return;
-    shown++;
+    matched.push(p);
+  });
+  if (sortMode === "az") matched.sort(function(a,b){ return a.name.localeCompare(b.name); });
+  else if (sortMode === "priceAsc") matched.sort(function(a,b){ return a.price - b.price; });
+  else if (sortMode === "priceDesc") matched.sort(function(a,b){ return b.price - a.price; });
+  var shown = matched.length;
+  matched.forEach(function(p){
     var av = effAvail(p);
     var stockLine = (p.stock !== null && typeof p.stock !== "undefined" && p.stock > 0 && p.stock <= 5) ? '<div class="p-small" style="color:var(--warn); font-weight:700">Quedan ' + p.stock + '</div>' : "";
     var card = document.createElement("div");
@@ -794,12 +836,34 @@ function handleLogo(file){
   reader.readAsDataURL(file);
 }
 function exportData(){
+  state.meta.lastBackup = Date.now(); save(); renderBackupNote();
   var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "mitienda-respaldo.json";
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   toast("Respaldo descargado.");
+}
+function renderBackupNote(){
+  var el = document.getElementById("backupNote");
+  if (!state.meta.lastBackup){ el.textContent = "⚠️ Aún no tienes ningún respaldo. Si borras el navegador o cambias de celular, pierdes tu tienda."; return; }
+  var days = Math.floor((Date.now() - state.meta.lastBackup) / 86400000);
+  if (days <= 0) el.textContent = "Último respaldo: hoy. 👍";
+  else if (days === 1) el.textContent = "Último respaldo: ayer.";
+  else el.textContent = "Último respaldo: hace " + days + " días." + (days >= 7 ? " Ya toca respaldar de nuevo." : "");
+}
+function shareData(){
+  var data = JSON.stringify(state, null, 2);
+  function mark(){ state.meta.lastBackup = Date.now(); save(); renderBackupNote(); }
+  try {
+    var file = new File([data], "mitienda-respaldo.json", { type:"application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      navigator.share({ files: [file], title: "Respaldo de Mi Tienda Digital" }).then(mark, function(){});
+      return;
+    }
+  } catch(e){}
+  exportData();
+  toast("Tu navegador no permite compartir el archivo; se descargó el respaldo.");
 }
 function importData(file){
   if (!file) return;
@@ -811,6 +875,7 @@ function importData(file){
       state = data; if (!Array.isArray(state.cart)) state.cart = [];
       if (!Array.isArray(state.orders)) state.orders = [];
       if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
+      if (!state.meta || typeof state.meta !== "object") state.meta = { lastBackup: 0, guideOff: false };
       state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
       save(); fillBusinessForm(); renderAll(); toast("Respaldo importado.");
     } catch(e){ toast("Ese archivo no es un respaldo válido."); }
@@ -819,12 +884,15 @@ function importData(file){
 }
 
 /* ---------- Arranque ---------- */
-function renderAll(){ renderHeader(); renderChips(); renderGrid(); renderCart(); renderCartBadge(); renderAdmin(); renderOrders(); renderAgenda(); }
+function renderAll(){ renderHeader(); renderGuide(); renderChips(); renderGrid(); renderCart(); renderCartBadge(); renderAdmin(); renderOrders(); renderAgenda(); renderBackupNote(); }
 function init(){
   load();
   var btns = document.querySelectorAll("nav.tabs button");
   for (var i=0;i<btns.length;i++){ (function(b){ b.addEventListener("click", function(){ switchTab(b.getAttribute("data-tab")); }); })(btns[i]); }
   document.getElementById("searchInput").addEventListener("input", renderGrid);
+  document.getElementById("sortSelect").addEventListener("change", function(){ sortMode = this.value; renderGrid(); });
+  document.getElementById("dismissGuide").addEventListener("click", function(){ state.meta.guideOff = true; save(); renderGuide(); });
+  document.getElementById("loadExamples").addEventListener("click", loadExamples);
   document.getElementById("qtyMinus").addEventListener("click", function(){ if (modalQty>1){ modalQty--; document.getElementById("qtyVal").textContent = modalQty; } });
   document.getElementById("qtyPlus").addEventListener("click", function(){ modalQty++; document.getElementById("qtyVal").textContent = modalQty; });
   document.getElementById("closeModal").addEventListener("click", closeModalFn);
@@ -842,6 +910,7 @@ function init(){
   document.getElementById("bLogo").addEventListener("change", function(){ handleLogo(this.files[0]); });
   document.getElementById("removeLogo").addEventListener("click", function(){ pendingLogo = null; document.getElementById("bLogo").value = ""; showLogoPreview(); });
   document.getElementById("exportData").addEventListener("click", exportData);
+  document.getElementById("shareData").addEventListener("click", shareData);
   document.getElementById("importFile").addEventListener("change", function(){ importData(this.files[0]); });
   document.getElementById("wipeData").addEventListener("click", function(){
     if (confirm("¿Borrar TODOS los datos de la tienda y empezar de cero?")){ localStorage.removeItem(LS_KEY); state = seed(); save(); fillBusinessForm(); clearForm(); renderAll(); toast("Tienda reiniciada con los ejemplos."); }
