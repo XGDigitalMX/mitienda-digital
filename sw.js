@@ -1,5 +1,5 @@
 // Mi Tienda Digital — Service Worker (modo sin conexión)
-var CACHE = "mitienda-v1";
+var CACHE = "mitienda-v2";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

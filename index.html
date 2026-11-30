@@ -184,17 +184,33 @@
         <button class="small-btn" id="calNext">Mes siguiente ›</button>
       </div>
       <div class="cal-grid" id="calGrid"></div>
-      <p class="hint">Los días con número amarillo tienen entregas pendientes. Toca un día para verlas.</p>
+      <p class="hint">Los días con número amarillo tienen entregas o actividades pendientes. Toca un día para verlas.</p>
     </div>
     <div class="card">
       <h3 id="dayTitle">Entregas del día</h3>
       <div id="dayList"></div>
       <div class="empty" id="dayEmpty">Sin entregas para este día.</div>
+      <h3 style="margin-top:16px">Actividades del día</h3>
+      <div id="dayActList"></div>
+      <div class="empty" id="dayActEmpty">Sin actividades para este día.</div>
     </div>
     <div class="card">
-      <h3>Próximas entregas</h3>
+      <h3>Nueva actividad</h3>
+      <label>¿Qué hay que hacer?</label>
+      <input type="text" id="actTitle" placeholder="Ej. Recoger material, recoger sillas, mesas con la fábrica">
+      <label>Fecha</label>
+      <input type="date" id="actDate">
+      <label>Hora (opcional)</label>
+      <input type="time" id="actTime">
+      <label>Nota (opcional)</label>
+      <input type="text" id="actNote" placeholder="Ej. Llevar la camioneta, pagar al proveedor">
+      <button class="btn brand block" id="addActivity">Agregar actividad</button>
+      <p class="hint">Las actividades son los pendientes de tu negocio: recoger material, pasar por sillas o mesas a la fábrica, ir con un proveedor. Se marcan en el mismo calendario que las entregas y las vas tachando cuando las haces.</p>
+    </div>
+    <div class="card">
+      <h3>Próximas entregas y actividades</h3>
       <div id="upcomingList"></div>
-      <div class="empty" id="upcomingEmpty">No hay entregas próximas programadas.</div>
+      <div class="empty" id="upcomingEmpty">No hay entregas ni actividades próximas programadas.</div>
     </div>
   </section>
 
@@ -334,6 +350,7 @@ function seed(){
     products: exampleProducts(),
     cart: [],
     orders: [],
+    activities: [],
     seq: 1,
     meta: { lastBackup: 0, guideOff: false }
   };
@@ -347,6 +364,7 @@ function load(){
   if (!Array.isArray(state.cart)) state.cart = [];
   if (typeof state.business.logo === "undefined") state.business.logo = null;
   if (!Array.isArray(state.orders)) state.orders = [];
+  if (!Array.isArray(state.activities)) state.activities = [];
   if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
   if (!state.meta || typeof state.meta !== "object") state.meta = { lastBackup: 0, guideOff: false };
   if (typeof state.meta.guideOff === "undefined") state.meta.guideOff = false;
@@ -634,12 +652,37 @@ function pendingByDate(){
   });
   return map;
 }
+function actsByDate(){
+  var map = {};
+  state.activities.forEach(function(a){
+    if (!a.done && a.date){
+      if (!map[a.date]) map[a.date] = [];
+      map[a.date].push(a);
+    }
+  });
+  return map;
+}
+function addActivity(){
+  var title = document.getElementById("actTitle").value.trim();
+  var date = document.getElementById("actDate").value;
+  var time = document.getElementById("actTime").value;
+  var note = document.getElementById("actNote").value.trim();
+  if (!title){ toast("Escribe qué hay que hacer."); return; }
+  if (!date){ toast("Elige la fecha de la actividad."); return; }
+  state.activities.push({ id: uid(), title: title, date: date, time: time, note: note, done: false });
+  save();
+  document.getElementById("actTitle").value = ""; document.getElementById("actTime").value = ""; document.getElementById("actNote").value = "";
+  var d = new Date(date + "T12:00:00"); agendaYear = d.getFullYear(); agendaMonth = d.getMonth(); agendaSelected = date;
+  renderAgenda();
+  toast("Actividad agregada a la agenda.");
+}
 function renderAgenda(){
   var now = new Date();
   if (agendaYear === null){ agendaYear = now.getFullYear(); agendaMonth = now.getMonth(); agendaSelected = dateKey(now); }
   var monthName = new Date(agendaYear, agendaMonth, 1).toLocaleDateString("es-MX", { month:"long", year:"numeric" });
   document.getElementById("calTitle").textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
   var map = pendingByDate();
+  var amap = actsByDate();
   var grid = document.getElementById("calGrid");
   grid.innerHTML = "";
   ["L","M","X","J","V","S","D"].forEach(function(d){
@@ -659,7 +702,7 @@ function renderAgenda(){
     var key = dateKey(cellDate);
     var cell = document.createElement("div");
     cell.className = "cal-day" + (dim ? " dim" : "") + (key === todayKey ? " today" : "") + (key === agendaSelected ? " sel" : "");
-    var count = (map[key] || []).length;
+    var count = (map[key] || []).length + (amap[key] || []).length;
     cell.innerHTML = dayNum + (count ? '<span class="n">' + count + '</span>' : "");
     (function(k){ cell.addEventListener("click", function(){ agendaSelected = k; renderAgenda(); }); })(key);
     grid.appendChild(cell);
@@ -678,18 +721,50 @@ function renderAgenda(){
     row.addEventListener("click", function(){ switchTab("pedidos"); });
     dl.appendChild(row);
   });
-  // Próximas entregas
-  var upcoming = state.orders.filter(function(o){ return o.status === "pendiente" && o.deliveryDate && o.deliveryDate >= todayKey; })
-    .sort(function(a,b){ return a.deliveryDate < b.deliveryDate ? -1 : 1; }).slice(0, 10);
+  // Actividades del día seleccionado (hechas y pendientes)
+  var dayActs = state.activities.filter(function(a){ return a.date === agendaSelected; })
+    .sort(function(a,b){ return (a.time || "") < (b.time || "") ? -1 : 1; });
+  var al = document.getElementById("dayActList");
+  al.innerHTML = "";
+  document.getElementById("dayActEmpty").style.display = dayActs.length ? "none" : "block";
+  dayActs.forEach(function(a){
+    var row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML = '<button class="small-btn act-done" title="Marcar hecha / desmarcar">' + (a.done ? "↩" : "✓") + '</button>' +
+      '<div style="flex:1' + (a.done ? "; text-decoration:line-through; opacity:.55" : "") + '"><b>📌 ' + esc(a.title) + '</b>' +
+      (a.time ? '<div class="p-small">' + esc(a.time) + '</div>' : '') +
+      (a.note ? '<div class="p-small">' + esc(a.note) + '</div>' : '') + '</div>' +
+      '<button class="small-btn act-del" title="Borrar actividad">✕</button>';
+    row.querySelector(".act-done").addEventListener("click", function(){ a.done = !a.done; save(); renderAgenda(); });
+    row.querySelector(".act-del").addEventListener("click", function(){
+      if (confirm("¿Borrar esta actividad?")){
+        state.activities = state.activities.filter(function(x){ return x.id !== a.id; });
+        save(); renderAgenda(); toast("Actividad borrada.");
+      }
+    });
+    al.appendChild(row);
+  });
+  // Próximas entregas y actividades, mezcladas por fecha
+  var upcoming = [];
+  state.orders.forEach(function(o){ if (o.status === "pendiente" && o.deliveryDate && o.deliveryDate >= todayKey) upcoming.push({ date: o.deliveryDate, kind: "pedido", o: o }); });
+  state.activities.forEach(function(a){ if (!a.done && a.date && a.date >= todayKey) upcoming.push({ date: a.date, kind: "actividad", a: a }); });
+  upcoming.sort(function(x,y){ return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+  upcoming = upcoming.slice(0, 10);
   var ul = document.getElementById("upcomingList");
   ul.innerHTML = "";
   document.getElementById("upcomingEmpty").style.display = upcoming.length ? "none" : "block";
-  upcoming.forEach(function(o){
-    var d = new Date(o.deliveryDate + "T12:00:00");
+  upcoming.forEach(function(u){
+    var d = new Date(u.date + "T12:00:00");
+    var when = d.toLocaleDateString("es-MX", { weekday:"short", day:"numeric", month:"short" });
     var row = document.createElement("div");
     row.className = "cart-item";
-    row.innerHTML = '<div style="flex:1"><b>' + d.toLocaleDateString("es-MX", { weekday:"short", day:"numeric", month:"short" }) + '</b> — Pedido #' + o.num + ' · ' + esc(o.customer || "Sin nombre") + '</div><b>' + money(o.total) + '</b>';
-    row.addEventListener("click", function(){ switchTab("pedidos"); });
+    if (u.kind === "pedido"){
+      row.innerHTML = '<div style="flex:1"><b>' + when + '</b> — 🚚 Pedido #' + u.o.num + ' · ' + esc(u.o.customer || "Sin nombre") + '</div><b>' + money(u.o.total) + '</b>';
+      row.addEventListener("click", function(){ switchTab("pedidos"); });
+    } else {
+      row.innerHTML = '<div style="flex:1"><b>' + when + '</b> — 📌 ' + esc(u.a.title) + (u.a.time ? ' · ' + esc(u.a.time) : '') + '</div>';
+      row.addEventListener("click", function(){ var dd = new Date(u.date + "T12:00:00"); agendaYear = dd.getFullYear(); agendaMonth = dd.getMonth(); agendaSelected = u.date; renderAgenda(); });
+    }
     ul.appendChild(row);
   });
 }
@@ -876,6 +951,7 @@ function importData(file){
       if (!data.business || !Array.isArray(data.products)) throw new Error("formato");
       state = data; if (!Array.isArray(state.cart)) state.cart = [];
       if (!Array.isArray(state.orders)) state.orders = [];
+      if (!Array.isArray(state.activities)) state.activities = [];
       if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
       if (!state.meta || typeof state.meta !== "object") state.meta = { lastBackup: 0, guideOff: false };
       state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
@@ -904,6 +980,7 @@ function init(){
   document.getElementById("saveOrder").addEventListener("click", saveOrderOnly);
   document.getElementById("calPrev").addEventListener("click", function(){ agendaMonth--; if (agendaMonth < 0){ agendaMonth = 11; agendaYear--; } renderAgenda(); });
   document.getElementById("calNext").addEventListener("click", function(){ agendaMonth++; if (agendaMonth > 11){ agendaMonth = 0; agendaYear++; } renderAgenda(); });
+  document.getElementById("addActivity").addEventListener("click", addActivity);
   document.getElementById("copyQuote").addEventListener("click", copyQuote);
   document.getElementById("saveProduct").addEventListener("click", saveProduct);
   document.getElementById("cancelEdit").addEventListener("click", clearForm);
