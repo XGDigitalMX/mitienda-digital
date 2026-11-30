@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mi Tienda Digital — XG Digital</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e7c4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi Tienda">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --ink:#1c2430; --muted:#6b7686;
+    --brand:#0e7c4a; --brand-dark:#0a5c37; --accent:#ffb703;
+    --danger:#c0392b; --line:#e3e7ee; --chip:#eef1f5;
+    --ok:#0e7c4a; --warn:#b97d0a; --out:#c0392b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink)}
+  header.top{background:var(--brand); color:#fff; padding:14px 16px 10px; position:sticky; top:0; z-index:20}
+  header.top h1{margin:0; font-size:20px; line-height:1.2}
+  header.top .sub{font-size:13px; opacity:.92; margin-top:2px}
+  header.top .meta{font-size:12px; opacity:.85; margin-top:2px}
+  nav.tabs{display:flex; gap:6px; background:var(--brand); padding:0 10px 10px; position:sticky; top:0; z-index:19}
+  nav.tabs button{flex:1; border:0; border-radius:999px; padding:9px 4px; font-size:13.5px; font-weight:600; background:rgba(255,255,255,.18); color:#fff; cursor:pointer}
+  nav.tabs button.active{background:#fff; color:var(--brand-dark)}
+  nav.tabs .badge{background:var(--accent); color:#222; border-radius:999px; padding:0 7px; font-size:12px; margin-left:4px}
+  main{padding:14px 14px 90px; max-width:860px; margin:0 auto}
+  .view{display:none}
+  .view.active{display:block}
+  .search{width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:12px; font-size:15px; background:#fff}
+  .chips{display:flex; gap:8px; overflow-x:auto; padding:10px 2px 4px; scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap; border:1px solid var(--line); background:var(--chip); color:var(--ink); padding:7px 13px; border-radius:999px; font-size:13px; cursor:pointer}
+  .chip.active{background:var(--brand); color:#fff; border-color:var(--brand)}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:12px; margin-top:10px}
+  .p-card{background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column}
+  .p-photo{height:130px; background:#dfe6dd; display:flex; align-items:center; justify-content:center; overflow:hidden}
+  .p-photo img{width:100%; height:100%; object-fit:cover}
+  .p-photo .ph{font-size:44px; font-weight:800; color:#fff; width:100%; height:100%; display:flex; align-items:center; justify-content:center}
+  .p-body{padding:10px 11px 12px; display:flex; flex-direction:column; gap:3px; flex:1}
+  .p-name{font-weight:700; font-size:14.5px; line-height:1.25}
+  .p-price{font-weight:800; color:var(--brand-dark); font-size:16px}
+  .p-small{font-size:12px; color:var(--muted)}
+  .tag{align-self:flex-start; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; margin-top:4px}
+  .tag.disponible{background:#e2f3e9; color:var(--ok)}
+  .tag.bajo-pedido{background:#fdf0d3; color:var(--warn)}
+  .tag.agotado{background:#fbe3e0; color:var(--out)}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px}
+  .card h3{margin:0 0 8px; font-size:16px}
+  label{display:block; font-size:13px; font-weight:600; margin:10px 0 4px}
+  input[type=text],input[type=number],input[type=tel],select,textarea{width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:10px; font-size:15px; background:#fff; color:var(--ink)}
+  textarea{resize:vertical; min-height:64px}
+  .btn{display:inline-block; border:0; border-radius:11px; padding:11px 16px; font-size:14.5px; font-weight:700; cursor:pointer; text-align:center}
+  .btn.brand{background:var(--brand); color:#fff}
+  .btn.wa{background:#25d366; color:#07351b}
+  .btn.ghost{background:var(--chip); color:var(--ink)}
+  .btn.danger{background:#fbe3e0; color:var(--danger)}
+  .btn.block{width:100%; margin-top:10px}
+  .row{display:flex; gap:8px; align-items:center}
+  .row > *{flex:1}
+  .cart-item{display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line)}
+  .cart-item:last-child{border-bottom:0}
+  .qty{display:flex; align-items:center; gap:6px}
+  .qty button{width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:#fff; font-size:16px; cursor:pointer}
+  .total-row{display:flex; justify-content:space-between; font-size:17px; font-weight:800; padding-top:10px}
+  .admin-item{display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line)}
+  .admin-item:last-child{border-bottom:0}
+  .admin-item img,.admin-item .mini{width:52px; height:52px; border-radius:9px; object-fit:cover; flex:none}
+  .admin-item .mini{display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:20px}
+  .admin-item .info{flex:1; min-width:0}
+  .small-btn{border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 10px; font-size:12.5px; cursor:pointer}
+  .modal{position:fixed; inset:0; background:rgba(10,15,20,.55); display:none; align-items:flex-end; justify-content:center; z-index:50}
+  .modal.open{display:flex}
+  .sheet{background:#fff; width:100%; max-width:560px; max-height:92vh; overflow-y:auto; border-radius:18px 18px 0 0; padding:16px}
+  .sheet img.big{width:100%; max-height:300px; object-fit:cover; border-radius:12px}
+  .sheet .big-ph{height:200px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:64px; font-weight:800}
+  .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px); background:#1c2430; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:99; transition:transform .25s; max-width:92vw; text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .empty{color:var(--muted); text-align:center; padding:26px 10px; font-size:14.5px}
+  .hint{font-size:12.5px; color:var(--muted); margin-top:6px}
+  .photo-preview{width:100%; max-height:180px; object-fit:cover; border-radius:10px; margin-top:8px; display:none}
+  .cal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px}
+  .cal-head b{font-size:16px}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:5px}
+  .cal-dow{text-align:center; font-size:11.5px; font-weight:700; color:var(--muted); padding:3px 0}
+  .cal-day{position:relative; text-align:center; padding:9px 0 7px; border-radius:10px; background:#fff; border:1px solid var(--line); font-size:13.5px; cursor:pointer; min-height:40px}
+  .cal-day.dim{opacity:.35}
+  .cal-day.today{border-color:var(--brand); font-weight:800; color:var(--brand-dark)}
+  .cal-day.sel{background:var(--brand); color:#fff; font-weight:800}
+  .cal-day .n{position:absolute; top:3px; right:5px; background:var(--accent); color:#222; font-size:10.5px; font-weight:800; border-radius:999px; padding:0 5px}
+  .order-head{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+  .status-sel{width:auto; padding:6px 8px; font-size:13px; border-radius:8px}
+  .order-items{font-size:13.5px; color:var(--ink); margin:6px 0}
+  .order-items div{display:flex; justify-content:space-between; padding:2px 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="bizName">Mi Tienda Digital</h1>
+  <div class="sub" id="bizWelcome">Catálogo y pedidos por WhatsApp</div>
+  <div class="meta" id="bizMeta"></div>
+</header>
+<nav class="tabs">
+  <button data-tab="tienda" class="active">Tienda</button>
+  <button data-tab="carrito">Carrito<span class="badge" id="cartBadge" style="display:none">0</span></button>
+  <button data-tab="pedidos">Pedidos</button>
+  <button data-tab="agenda">Agenda</button>
+  <button data-tab="productos">Productos</button>
+  <button data-tab="negocio">Negocio</button>
+</nav>
+<main>
+  <!-- TIENDA -->
+  <section class="view active" id="view-tienda">
+    <input class="search" id="searchInput" type="text" placeholder="Buscar productos...">
+    <div class="chips" id="catChips"></div>
+    <div class="grid" id="productGrid"></div>
+    <div class="empty" id="tiendaEmpty" style="display:none">No hay productos que mostrar. Agrega el primero en la pestaña Productos.</div>
+  </section>
+
+  <!-- CARRITO -->
+  <section class="view" id="view-carrito">
+    <div class="card">
+      <h3>Tu pedido</h3>
+      <div id="cartList"></div>
+      <div class="empty" id="cartEmpty">El carrito está vacío. Agrega productos desde la Tienda.</div>
+      <div class="total-row" id="cartTotalRow" style="display:none"><span>Total</span><span id="cartTotal">$0.00</span></div>
+    </div>
+    <div class="card">
+      <h3>Enviar pedido</h3>
+      <label>Tu nombre (opcional)</label>
+      <input type="text" id="customerName" placeholder="Ej. Juan Pérez">
+      <button class="btn wa block" id="sendWhatsApp">Enviar pedido por WhatsApp</button>
+      <button class="btn brand block" id="saveOrder">Registrar pedido (sin WhatsApp)</button>
+      <button class="btn ghost block" id="copyQuote">Copiar cotización</button>
+      <p class="hint">El pedido llega al WhatsApp del negocio ya armado, con productos, cantidades y total. Al enviarlo o registrarlo, queda guardado en la pestaña Pedidos, donde le pones fecha de entrega y lo marcas como entregado.</p>
+    </div>
+  </section>
+
+  <!-- PEDIDOS -->
+  <section class="view" id="view-pedidos">
+    <div class="card">
+      <h3>Pedidos (<span id="orderCount">0</span>)</h3>
+      <div id="orderList"></div>
+      <div class="empty" id="ordersEmpty">Todavía no hay pedidos. Se registran desde el Carrito al enviar o guardar un pedido.</div>
+    </div>
+  </section>
+
+  <!-- AGENDA -->
+  <section class="view" id="view-agenda">
+    <div class="card">
+      <div class="cal-head">
+        <button class="small-btn" id="calPrev">‹ Mes anterior</button>
+        <b id="calTitle">Mes</b>
+        <button class="small-btn" id="calNext">Mes siguiente ›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <p class="hint">Los días con número amarillo tienen entregas pendientes. Toca un día para verlas.</p>
+    </div>
+    <div class="card">
+      <h3 id="dayTitle">Entregas del día</h3>
+      <div id="dayList"></div>
+      <div class="empty" id="dayEmpty">Sin entregas para este día.</div>
+    </div>
+    <div class="card">
+      <h3>Próximas entregas</h3>
+      <div id="upcomingList"></div>
+      <div class="empty" id="upcomingEmpty">No hay entregas próximas programadas.</div>
+    </div>
+  </section>
+
+  <!-- PRODUCTOS (ADMIN) -->
+  <section class="view" id="view-productos">
+    <div class="card">
+      <h3 id="formTitle">Nuevo producto</h3>
+      <input type="hidden" id="pId">
+      <label>Nombre *</label>
+      <input type="text" id="pName" placeholder="Ej. Mesa de comedor de madera">
+      <div class="row">
+        <div><label>Precio (MXN) *</label><input type="number" id="pPrice" min="0" step="0.01" placeholder="0.00"></div>
+        <div><label>Categoría</label><input type="text" id="pCategory" placeholder="Ej. Muebles"></div>
+      </div>
+      <div class="row">
+        <div><label>Disponibilidad</label>
+          <select id="pAvailability">
+            <option value="disponible">Disponible</option>
+            <option value="bajo-pedido">Bajo pedido</option>
+            <option value="agotado">Agotado</option>
+          </select></div>
+        <div><label>Tiempo de entrega</label><input type="text" id="pDelivery" placeholder="Ej. Entrega inmediata / 3 días"></div>
+      </div>
+      <label>Inventario (piezas, opcional)</label>
+      <input type="number" id="pStock" min="0" step="1" placeholder="Vacío = sin control de inventario">
+      <p class="hint">Si pones inventario, la tienda marca «Agotado» al llegar a 0 y el conteo baja solo cuando marcas un pedido como entregado.</p>
+      <label>Descripción</label>
+      <textarea id="pDesc" placeholder="Medidas, materiales, colores, acabados..."></textarea>
+      <label>Foto</label>
+      <input type="file" id="pPhoto" accept="image/*">
+      <img class="photo-preview" id="photoPreview" alt="Vista previa de la foto">
+      <button class="btn brand block" id="saveProduct">Guardar producto</button>
+      <button class="btn ghost block" id="cancelEdit" style="display:none">Cancelar edición</button>
+    </div>
+    <div class="card">
+      <h3>Mis productos (<span id="prodCount">0</span>)</h3>
+      <div id="adminList"></div>
+      <div class="empty" id="adminEmpty">Todavía no tienes productos.</div>
+    </div>
+  </section>
+
+  <!-- NEGOCIO -->
+  <section class="view" id="view-negocio">
+    <div class="card">
+      <h3>Datos del negocio</h3>
+      <label>Nombre del negocio</label>
+      <input type="text" id="bName" placeholder="Ej. Mueblería Los Cavazos">
+      <label>WhatsApp del negocio (10 dígitos, con código de país si es fuera de México)</label>
+      <input type="tel" id="bWhats" placeholder="Ej. 8181234567">
+      <label>Horario</label>
+      <input type="text" id="bHours" placeholder="Ej. Lun a Sáb 9:00 a 19:00">
+      <label>Ubicación</label>
+      <input type="text" id="bLocation" placeholder="Ej. Los Cavazos, Santiago, N.L.">
+      <label>Mensaje de bienvenida</label>
+      <input type="text" id="bWelcome" placeholder="Ej. Muebles hechos a mano, directo del taller">
+      <button class="btn brand block" id="saveBusiness">Guardar datos</button>
+    </div>
+    <div class="card">
+      <h3>Respaldo</h3>
+      <p class="hint">Tus datos se guardan en este dispositivo. Exporta un respaldo de vez en cuando para no perder tu catálogo.</p>
+      <button class="btn ghost block" id="exportData">Exportar respaldo (JSON)</button>
+      <label>Importar respaldo</label>
+      <input type="file" id="importFile" accept="application/json">
+      <button class="btn danger block" id="wipeData">Borrar todo y empezar de cero</button>
+    </div>
+    <div class="card">
+      <h3>Acerca de</h3>
+      <p class="hint">Mi Tienda Digital V1 — XG Digital. Catálogo con precios, disponibilidad y tiempos de entrega; pedidos y cotizaciones por WhatsApp. Sin servidor: todo vive en el dispositivo del negocio.</p>
+    </div>
+  </section>
+</main>
+
+<!-- MODAL PRODUCTO -->
+<div class="modal" id="productModal">
+  <div class="sheet">
+    <div id="modalPhoto"></div>
+    <h2 id="modalName" style="margin:12px 0 4px"></h2>
+    <div class="p-price" id="modalPrice" style="font-size:22px"></div>
+    <div id="modalTag"></div>
+    <p class="p-small" id="modalDelivery"></p>
+    <p id="modalDesc" style="font-size:14.5px; line-height:1.45"></p>
+    <label>Cantidad</label>
+    <div class="qty" style="margin-bottom:8px">
+      <button id="qtyMinus">−</button><span id="qtyVal" style="font-weight:800; min-width:26px; text-align:center">1</span><button id="qtyPlus">+</button>
+    </div>
+    <button class="btn brand block" id="addToCart">Agregar al carrito</button>
+    <button class="btn ghost block" id="closeModal">Cerrar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+var LS_KEY = "xg-mitienda-v1";
+var state = null;
+var currentCategory = "Todo";
+var modalProductId = null;
+var modalQty = 1;
+var pendingPhoto = null; // dataURL de la foto en el formulario
+
+function uid(){ return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function money(n){ return "$" + Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function initialsColor(name){
+  var colors = ["#0e7c4a","#38618c","#8c5a2b","#6d4c9f","#a03d63","#2b6f77","#7a7a1e","#94442c"];
+  var h = 0; name = String(name||"?");
+  for (var i=0;i<name.length;i++){ h = (h*31 + name.charCodeAt(i)) >>> 0; }
+  return colors[h % colors.length];
+}
+function photoHTML(p, cls){
+  if (p.photo){ return '<img class="'+cls+'" src="'+p.photo+'" alt="">'; }
+  return '<div class="ph" style="background:'+initialsColor(p.name)+'">'+esc((p.name||"?").trim().charAt(0).toUpperCase())+'</div>';
+}
+function tagLabel(a){ return a==="disponible" ? "Disponible" : (a==="bajo-pedido" ? "Bajo pedido" : "Agotado"); }
+function effAvail(p){ return (p.stock !== null && typeof p.stock !== "undefined" && p.stock <= 0) ? "agotado" : p.availability; }
+
+function seed(){
+  return {
+    business: { name:"Mi Tienda (ejemplo)", whatsapp:"", hours:"Lun a Sáb 9:00 a 19:00", location:"Santiago, N.L.", welcome:"Catálogo y pedidos por WhatsApp" },
+    products: [
+      { id:uid(), name:"Producto de ejemplo 1", price:499, category:"General", availability:"disponible", delivery:"Entrega inmediata", desc:"Este es un producto de ejemplo. Edítalo o bórralo desde la pestaña Productos y agrega los tuyos.", photo:null, stock:4 },
+      { id:uid(), name:"Producto de ejemplo 2", price:1299, category:"General", availability:"bajo-pedido", delivery:"Se fabrica en 5 días", desc:"Segundo ejemplo: así se ve un producto bajo pedido, con su tiempo de fabricación.", photo:null, stock:null },
+      { id:uid(), name:"Producto de ejemplo 3", price:250, category:"General", availability:"agotado", delivery:"—", desc:"Tercer ejemplo: producto agotado. En la tienda se muestra pero no se puede agregar al carrito.", photo:null, stock:null }
+    ],
+    cart: [],
+    orders: [],
+    seq: 1
+  };
+}
+function load(){
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw){ state = JSON.parse(raw); if (!state.business || !state.products){ state = seed(); } }
+    else { state = seed(); save(); }
+  } catch(e){ state = seed(); }
+  if (!Array.isArray(state.cart)) state.cart = [];
+  if (!Array.isArray(state.orders)) state.orders = [];
+  if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
+  state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
+}
+function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){ toast("No se pudo guardar: memoria llena. Prueba con fotos más ligeras."); } }
+
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+}
+
+/* ---------- Encabezado y navegación ---------- */
+function renderHeader(){
+  var b = state.business;
+  document.getElementById("bizName").textContent = b.name || "Mi Tienda Digital";
+  document.getElementById("bizWelcome").textContent = b.welcome || "Catálogo y pedidos por WhatsApp";
+  var meta = [];
+  if (b.hours) meta.push(b.hours);
+  if (b.location) meta.push(b.location);
+  document.getElementById("bizMeta").textContent = meta.join(" · ");
+  document.title = (b.name || "Mi Tienda Digital") + " — Mi Tienda Digital";
+}
+function switchTab(name){
+  var btns = document.querySelectorAll("nav.tabs button");
+  for (var i=0;i<btns.length;i++){ btns[i].classList.toggle("active", btns[i].getAttribute("data-tab")===name); }
+  var views = document.querySelectorAll(".view");
+  for (var j=0;j<views.length;j++){ views[j].classList.toggle("active", views[j].id==="view-"+name); }
+  window.scrollTo(0,0);
+}
+
+/* ---------- Tienda ---------- */
+function categories(){
+  var seen = {}, out = ["Todo"];
+  state.products.forEach(function(p){ var c = (p.category||"General").trim() || "General"; if (!seen[c]){ seen[c]=1; out.push(c); } });
+  return out;
+}
+function renderChips(){
+  var wrap = document.getElementById("catChips");
+  wrap.innerHTML = "";
+  categories().forEach(function(c){
+    var b = document.createElement("button");
+    b.className = "chip" + (c===currentCategory ? " active" : "");
+    b.textContent = c;
+    b.addEventListener("click", function(){ currentCategory = c; renderChips(); renderGrid(); });
+    wrap.appendChild(b);
+  });
+}
+function renderGrid(){
+  var q = (document.getElementById("searchInput").value || "").toLowerCase();
+  var grid = document.getElementById("productGrid");
+  grid.innerHTML = "";
+  var shown = 0;
+  state.products.forEach(function(p){
+    var cat = (p.category||"General").trim() || "General";
+    if (currentCategory !== "Todo" && cat !== currentCategory) return;
+    if (q && (p.name+" "+(p.desc||"")+" "+cat).toLowerCase().indexOf(q) === -1) return;
+    shown++;
+    var av = effAvail(p);
+    var stockLine = (p.stock !== null && typeof p.stock !== "undefined" && p.stock > 0 && p.stock <= 5) ? '<div class="p-small" style="color:var(--warn); font-weight:700">Quedan ' + p.stock + '</div>' : "";
+    var card = document.createElement("div");
+    card.className = "p-card";
+    card.innerHTML =
+      '<div class="p-photo">'+photoHTML(p,"")+'</div>' +
+      '<div class="p-body">' +
+        '<div class="p-name">'+esc(p.name)+'</div>' +
+        '<div class="p-price">'+money(p.price)+'</div>' +
+        '<div class="p-small">'+esc(p.delivery || "")+'</div>' +
+        stockLine +
+        '<span class="tag '+av+'">'+tagLabel(av)+'</span>' +
+      '</div>';
+    card.addEventListener("click", function(){ openModal(p.id); });
+    grid.appendChild(card);
+  });
+  document.getElementById("tiendaEmpty").style.display = shown ? "none" : "block";
+}
+
+/* ---------- Modal de producto ---------- */
+function openModal(id){
+  var p = findProduct(id); if (!p) return;
+  modalProductId = id; modalQty = 1;
+  document.getElementById("qtyVal").textContent = "1";
+  document.getElementById("modalPhoto").innerHTML = p.photo
+    ? '<img class="big" src="'+p.photo+'" alt="">'
+    : '<div class="big-ph" style="background:'+initialsColor(p.name)+'">'+esc((p.name||"?").trim().charAt(0).toUpperCase())+'</div>';
+  document.getElementById("modalName").textContent = p.name;
+  document.getElementById("modalPrice").textContent = money(p.price);
+  var av = effAvail(p);
+  document.getElementById("modalTag").innerHTML = '<span class="tag '+av+'">'+tagLabel(av)+'</span>' +
+    ((p.stock !== null && typeof p.stock !== "undefined" && p.stock > 0) ? ' <span class="p-small">Quedan ' + p.stock + ' en inventario</span>' : '');
+  document.getElementById("modalDelivery").textContent = p.delivery ? ("Entrega: " + p.delivery) : "";
+  document.getElementById("modalDesc").textContent = p.desc || "";
+  var add = document.getElementById("addToCart");
+  add.disabled = av === "agotado";
+  add.textContent = av === "agotado" ? "Agotado" : "Agregar al carrito";
+  add.style.opacity = av === "agotado" ? ".55" : "1";
+  document.getElementById("productModal").classList.add("open");
+}
+function closeModalFn(){ document.getElementById("productModal").classList.remove("open"); }
+function findProduct(id){ for (var i=0;i<state.products.length;i++){ if (state.products[i].id===id) return state.products[i]; } return null; }
+
+/* ---------- Carrito y cotización ---------- */
+function cartCount(){ var n=0; state.cart.forEach(function(it){ n += it.qty; }); return n; }
+function cartTotal(){ var t=0; state.cart.forEach(function(it){ var p=findProduct(it.id); if (p) t += p.price*it.qty; }); return t; }
+function renderCartBadge(){
+  var n = cartCount(), b = document.getElementById("cartBadge");
+  b.style.display = n ? "inline-block" : "none"; b.textContent = n;
+}
+function addToCart(id, qty){
+  for (var i=0;i<state.cart.length;i++){ if (state.cart[i].id===id){ state.cart[i].qty += qty; save(); renderCart(); renderCartBadge(); return; } }
+  state.cart.push({ id:id, qty:qty }); save(); renderCart(); renderCartBadge();
+}
+function renderCart(){
+  var list = document.getElementById("cartList");
+  list.innerHTML = "";
+  state.cart = state.cart.filter(function(it){ return !!findProduct(it.id); });
+  document.getElementById("cartEmpty").style.display = state.cart.length ? "none" : "block";
+  document.getElementById("cartTotalRow").style.display = state.cart.length ? "flex" : "none";
+  state.cart.forEach(function(it){
+    var p = findProduct(it.id);
+    var row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML =
+      '<div style="flex:1; min-width:0"><div style="font-weight:700; font-size:14.5px">'+esc(p.name)+'</div>' +
+      '<div class="p-small">'+money(p.price)+' c/u</div></div>' +
+      '<div class="qty"><button data-act="dec">−</button><span style="font-weight:800; min-width:22px; text-align:center">'+it.qty+'</span><button data-act="inc">+</button></div>' +
+      '<div style="font-weight:800; min-width:78px; text-align:right">'+money(p.price*it.qty)+'</div>' +
+      '<button class="small-btn" data-act="del">Quitar</button>';
+    row.querySelector('[data-act="inc"]').addEventListener("click", function(){ it.qty++; save(); renderCart(); renderCartBadge(); });
+    row.querySelector('[data-act="dec"]').addEventListener("click", function(){ it.qty--; if (it.qty<=0){ state.cart = state.cart.filter(function(x){ return x.id!==it.id; }); } save(); renderCart(); renderCartBadge(); });
+    row.querySelector('[data-act="del"]').addEventListener("click", function(){ state.cart = state.cart.filter(function(x){ return x.id!==it.id; }); save(); renderCart(); renderCartBadge(); });
+    list.appendChild(row);
+  });
+  document.getElementById("cartTotal").textContent = money(cartTotal());
+}
+function orderText(){
+  var name = (document.getElementById("customerName").value || "").trim();
+  var lines = [];
+  lines.push("Hola, soy " + (name || "un cliente") + ". Quiero hacer un pedido en " + (state.business.name || "tu tienda") + ":");
+  lines.push("");
+  state.cart.forEach(function(it){ var p = findProduct(it.id); if (p) lines.push("• " + it.qty + " × " + p.name + " — " + money(p.price*it.qty)); });
+  lines.push("");
+  lines.push("Total: " + money(cartTotal()));
+  lines.push("¿Me confirmas disponibilidad y entrega? ¡Gracias!");
+  return lines.join("\n");
+}
+function registerOrder(){
+  var items = [];
+  state.cart.forEach(function(it){ var p = findProduct(it.id); if (p) items.push({ id:p.id, name:p.name, price:p.price, qty:it.qty }); });
+  if (!items.length) return null;
+  var order = {
+    id: uid(), num: state.seq++, createdAt: Date.now(),
+    customer: (document.getElementById("customerName").value || "").trim(),
+    items: items, total: cartTotal(), status: "pendiente", deliveryDate: ""
+  };
+  state.orders.unshift(order);
+  state.cart = [];
+  save();
+  renderCart(); renderCartBadge(); renderOrders(); renderAgenda();
+  return order;
+}
+function sendWhatsApp(){
+  if (!state.cart.length){ toast("El carrito está vacío."); return; }
+  var num = (state.business.whatsapp || "").replace(/\D/g,"");
+  if (!num){ toast("Primero agrega el WhatsApp del negocio en la pestaña Negocio."); switchTab("negocio"); return; }
+  if (num.length === 10) num = "52" + num;
+  var url = "https://wa.me/" + num + "?text=" + encodeURIComponent(orderText());
+  window.open(url, "_blank");
+  registerOrder();
+  toast("Pedido enviado y guardado en la pestaña Pedidos.");
+}
+function saveOrderOnly(){
+  if (!state.cart.length){ toast("El carrito está vacío."); return; }
+  registerOrder();
+  toast("Pedido registrado. Ponle fecha de entrega en la pestaña Pedidos.");
+}
+function copyQuote(){
+  if (!state.cart.length){ toast("El carrito está vacío."); return; }
+  var b = state.business;
+  var head = "COTIZACIÓN — " + (b.name || "Mi Tienda") + "\nFecha: " + new Date().toLocaleDateString("es-MX") + "\n\n";
+  var txt = head + orderText().split("\n").slice(1).join("\n");
+  function done(){ toast("Cotización copiada. Pégala donde quieras enviarla."); }
+  if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, function(){ fallbackCopy(txt); done(); }); }
+  else { fallbackCopy(txt); done(); }
+}
+function fallbackCopy(txt){
+  var ta = document.createElement("textarea");
+  ta.value = txt; document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch(e){}
+  document.body.removeChild(ta);
+}
+
+/* ---------- Pedidos ---------- */
+function fmtDateTime(ts){
+  var d = new Date(ts);
+  return d.toLocaleDateString("es-MX", { day:"numeric", month:"short" }) + " " + d.toLocaleTimeString("es-MX", { hour:"numeric", minute:"2-digit" });
+}
+function adjustStock(order, dir){
+  order.items.forEach(function(it){
+    var p = findProduct(it.id);
+    if (p && p.stock !== null && typeof p.stock !== "undefined"){
+      p.stock = Math.max(0, p.stock + dir * it.qty);
+    }
+  });
+}
+function setOrderStatus(order, next){
+  var prev = order.status;
+  if (prev === next) return;
+  if (next === "entregado" && prev !== "entregado") adjustStock(order, -1);
+  if (prev === "entregado" && next !== "entregado") adjustStock(order, +1);
+  order.status = next;
+  save(); renderOrders(); renderAgenda(); renderGrid(); renderAdmin();
+}
+function orderCardHTML(o){
+  var items = o.items.map(function(it){
+    return '<div><span>' + it.qty + ' × ' + esc(it.name) + '</span><span>' + money(it.price * it.qty) + '</span></div>';
+  }).join("");
+  return '<div class="order-head"><b>Pedido #' + o.num + '</b><span class="p-small">' + fmtDateTime(o.createdAt) + '</span></div>' +
+    '<div class="p-small">' + (o.customer ? esc(o.customer) : "Sin nombre") + '</div>' +
+    '<div class="order-items">' + items + '</div>' +
+    '<div class="total-row" style="padding-top:2px"><span>Total</span><span>' + money(o.total) + '</span></div>' +
+    '<label>Fecha de entrega</label>' +
+    '<input type="date" class="o-delivery" value="' + esc(o.deliveryDate || "") + '">' +
+    '<div class="row" style="margin-top:10px">' +
+      '<select class="status-sel o-status">' +
+        '<option value="pendiente"' + (o.status==="pendiente" ? " selected" : "") + '>Pendiente</option>' +
+        '<option value="entregado"' + (o.status==="entregado" ? " selected" : "") + '>Entregado</option>' +
+        '<option value="cancelado"' + (o.status==="cancelado" ? " selected" : "") + '>Cancelado</option>' +
+      '</select>' +
+      '<button class="small-btn o-del">Borrar pedido</button>' +
+    '</div>';
+}
+function renderOrders(){
+  var list = document.getElementById("orderList");
+  list.innerHTML = "";
+  document.getElementById("orderCount").textContent = state.orders.length;
+  document.getElementById("ordersEmpty").style.display = state.orders.length ? "none" : "block";
+  state.orders.forEach(function(o){
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = orderCardHTML(o);
+    card.querySelector(".o-status").addEventListener("change", function(){ setOrderStatus(o, this.value); toast("Pedido #" + o.num + ": " + this.options[this.selectedIndex].text + "."); });
+    card.querySelector(".o-delivery").addEventListener("change", function(){ o.deliveryDate = this.value; save(); renderAgenda(); });
+    card.querySelector(".o-del").addEventListener("click", function(){
+      if (confirm("¿Borrar el pedido #" + o.num + "?")){
+        if (o.status === "entregado") adjustStock(o, +1);
+        state.orders = state.orders.filter(function(x){ return x.id !== o.id; });
+        save(); renderOrders(); renderAgenda(); renderGrid(); renderAdmin(); toast("Pedido borrado.");
+      }
+    });
+    list.appendChild(card);
+  });
+}
+
+/* ---------- Agenda de entregas ---------- */
+var agendaYear = null, agendaMonth = null, agendaSelected = null;
+function dateKey(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function pendingByDate(){
+  var map = {};
+  state.orders.forEach(function(o){
+    if (o.status === "pendiente" && o.deliveryDate){
+      if (!map[o.deliveryDate]) map[o.deliveryDate] = [];
+      map[o.deliveryDate].push(o);
+    }
+  });
+  return map;
+}
+function renderAgenda(){
+  var now = new Date();
+  if (agendaYear === null){ agendaYear = now.getFullYear(); agendaMonth = now.getMonth(); agendaSelected = dateKey(now); }
+  var monthName = new Date(agendaYear, agendaMonth, 1).toLocaleDateString("es-MX", { month:"long", year:"numeric" });
+  document.getElementById("calTitle").textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+  var map = pendingByDate();
+  var grid = document.getElementById("calGrid");
+  grid.innerHTML = "";
+  ["L","M","X","J","V","S","D"].forEach(function(d){
+    var h = document.createElement("div"); h.className = "cal-dow"; h.textContent = d; grid.appendChild(h);
+  });
+  var first = new Date(agendaYear, agendaMonth, 1);
+  var startOffset = (first.getDay() + 6) % 7; // lunes = 0
+  var daysInMonth = new Date(agendaYear, agendaMonth + 1, 0).getDate();
+  var daysInPrev = new Date(agendaYear, agendaMonth, 0).getDate();
+  var todayKey = dateKey(now);
+  var totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+  for (var i = 0; i < totalCells; i++){
+    var dayNum, cellDate, dim = false;
+    if (i < startOffset){ dayNum = daysInPrev - startOffset + 1 + i; cellDate = new Date(agendaYear, agendaMonth - 1, dayNum); dim = true; }
+    else if (i >= startOffset + daysInMonth){ dayNum = i - startOffset - daysInMonth + 1; cellDate = new Date(agendaYear, agendaMonth + 1, dayNum); dim = true; }
+    else { dayNum = i - startOffset + 1; cellDate = new Date(agendaYear, agendaMonth, dayNum); }
+    var key = dateKey(cellDate);
+    var cell = document.createElement("div");
+    cell.className = "cal-day" + (dim ? " dim" : "") + (key === todayKey ? " today" : "") + (key === agendaSelected ? " sel" : "");
+    var count = (map[key] || []).length;
+    cell.innerHTML = dayNum + (count ? '<span class="n">' + count + '</span>' : "");
+    (function(k){ cell.addEventListener("click", function(){ agendaSelected = k; renderAgenda(); }); })(key);
+    grid.appendChild(cell);
+  }
+  // Entregas del día seleccionado
+  var dayOrders = map[agendaSelected] || [];
+  var selDate = new Date(agendaSelected + "T12:00:00");
+  document.getElementById("dayTitle").textContent = "Entregas del " + selDate.toLocaleDateString("es-MX", { weekday:"long", day:"numeric", month:"long" });
+  var dl = document.getElementById("dayList");
+  dl.innerHTML = "";
+  document.getElementById("dayEmpty").style.display = dayOrders.length ? "none" : "block";
+  dayOrders.forEach(function(o){
+    var row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML = '<div style="flex:1"><b>Pedido #' + o.num + '</b> — ' + esc(o.customer || "Sin nombre") + '<div class="p-small">' + o.items.length + ' producto(s)</div></div><b>' + money(o.total) + '</b>';
+    row.addEventListener("click", function(){ switchTab("pedidos"); });
+    dl.appendChild(row);
+  });
+  // Próximas entregas
+  var upcoming = state.orders.filter(function(o){ return o.status === "pendiente" && o.deliveryDate && o.deliveryDate >= todayKey; })
+    .sort(function(a,b){ return a.deliveryDate < b.deliveryDate ? -1 : 1; }).slice(0, 10);
+  var ul = document.getElementById("upcomingList");
+  ul.innerHTML = "";
+  document.getElementById("upcomingEmpty").style.display = upcoming.length ? "none" : "block";
+  upcoming.forEach(function(o){
+    var d = new Date(o.deliveryDate + "T12:00:00");
+    var row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML = '<div style="flex:1"><b>' + d.toLocaleDateString("es-MX", { weekday:"short", day:"numeric", month:"short" }) + '</b> — Pedido #' + o.num + ' · ' + esc(o.customer || "Sin nombre") + '</div><b>' + money(o.total) + '</b>';
+    row.addEventListener("click", function(){ switchTab("pedidos"); });
+    ul.appendChild(row);
+  });
+}
+
+/* ---------- Productos (admin) ---------- */
+function renderAdmin(){
+  document.getElementById("prodCount").textContent = state.products.length;
+  var list = document.getElementById("adminList");
+  list.innerHTML = "";
+  document.getElementById("adminEmpty").style.display = state.products.length ? "none" : "block";
+  state.products.forEach(function(p){
+    var row = document.createElement("div");
+    row.className = "admin-item";
+    var photo = p.photo ? '<img src="'+p.photo+'" alt="">' : '<div class="mini" style="background:'+initialsColor(p.name)+'">'+esc((p.name||"?").trim().charAt(0).toUpperCase())+'</div>';
+    row.innerHTML = photo +
+      '<div class="info"><div style="font-weight:700; font-size:14.5px">'+esc(p.name)+'</div>' +
+      '<div class="p-small">'+money(p.price)+' · '+esc(p.category||"General")+' · '+tagLabel(effAvail(p))+
+      ((p.stock !== null && typeof p.stock !== "undefined") ? ' · Inventario: '+p.stock : ' · Sin control de inventario')+'</div></div>' +
+      '<button class="small-btn" data-act="edit">Editar</button>' +
+      '<button class="small-btn" data-act="del">Borrar</button>';
+    row.querySelector('[data-act="edit"]').addEventListener("click", function(){ editProduct(p.id); });
+    row.querySelector('[data-act="del"]').addEventListener("click", function(){
+      if (confirm("¿Borrar «" + p.name + "»?")){ state.products = state.products.filter(function(x){ return x.id!==p.id; }); state.cart = state.cart.filter(function(x){ return x.id!==p.id; }); save(); renderAll(); toast("Producto borrado."); }
+    });
+    list.appendChild(row);
+  });
+}
+function clearForm(){
+  document.getElementById("pId").value = "";
+  document.getElementById("pName").value = "";
+  document.getElementById("pPrice").value = "";
+  document.getElementById("pCategory").value = "";
+  document.getElementById("pAvailability").value = "disponible";
+  document.getElementById("pDelivery").value = "";
+  document.getElementById("pStock").value = "";
+  document.getElementById("pDesc").value = "";
+  document.getElementById("pPhoto").value = "";
+  pendingPhoto = null;
+  var pv = document.getElementById("photoPreview"); pv.style.display = "none"; pv.src = "";
+  document.getElementById("formTitle").textContent = "Nuevo producto";
+  document.getElementById("cancelEdit").style.display = "none";
+}
+function editProduct(id){
+  var p = findProduct(id); if (!p) return;
+  document.getElementById("pId").value = p.id;
+  document.getElementById("pName").value = p.name;
+  document.getElementById("pPrice").value = p.price;
+  document.getElementById("pCategory").value = p.category || "";
+  document.getElementById("pAvailability").value = p.availability;
+  document.getElementById("pDelivery").value = p.delivery || "";
+  document.getElementById("pStock").value = (p.stock === null || typeof p.stock === "undefined") ? "" : p.stock;
+  document.getElementById("pDesc").value = p.desc || "";
+  pendingPhoto = p.photo || null;
+  var pv = document.getElementById("photoPreview");
+  if (p.photo){ pv.src = p.photo; pv.style.display = "block"; } else { pv.style.display = "none"; }
+  document.getElementById("formTitle").textContent = "Editar producto";
+  document.getElementById("cancelEdit").style.display = "block";
+  window.scrollTo(0,0);
+}
+function saveProduct(){
+  var name = document.getElementById("pName").value.trim();
+  var price = parseFloat(document.getElementById("pPrice").value);
+  if (!name){ toast("El producto necesita un nombre."); return; }
+  if (isNaN(price) || price < 0){ toast("Pon un precio válido."); return; }
+  var stockRaw = document.getElementById("pStock").value.trim();
+  var stockVal = stockRaw === "" ? null : Math.max(0, parseInt(stockRaw, 10) || 0);
+  var data = {
+    name: name, price: price,
+    category: document.getElementById("pCategory").value.trim() || "General",
+    availability: document.getElementById("pAvailability").value,
+    delivery: document.getElementById("pDelivery").value.trim(),
+    desc: document.getElementById("pDesc").value.trim(),
+    photo: pendingPhoto,
+    stock: stockVal
+  };
+  var id = document.getElementById("pId").value;
+  if (id){ var p = findProduct(id); if (p){ for (var k in data) p[k] = data[k]; } toast("Producto actualizado."); }
+  else { data.id = uid(); state.products.unshift(data); toast("Producto agregado a tu tienda."); }
+  save(); clearForm(); renderAll();
+}
+function handlePhoto(file){
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var max = 900, w = img.width, h = img.height;
+        if (w > max || h > max){ var r = Math.min(max/w, max/h); w = Math.round(w*r); h = Math.round(h*r); }
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        pendingPhoto = cv.toDataURL("image/jpeg", 0.82);
+      } catch(e){ pendingPhoto = reader.result; }
+      var pv = document.getElementById("photoPreview"); pv.src = pendingPhoto; pv.style.display = "block";
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ---------- Negocio y respaldo ---------- */
+function fillBusinessForm(){
+  var b = state.business;
+  document.getElementById("bName").value = b.name || "";
+  document.getElementById("bWhats").value = b.whatsapp || "";
+  document.getElementById("bHours").value = b.hours || "";
+  document.getElementById("bLocation").value = b.location || "";
+  document.getElementById("bWelcome").value = b.welcome || "";
+}
+function saveBusiness(){
+  state.business = {
+    name: document.getElementById("bName").value.trim(),
+    whatsapp: document.getElementById("bWhats").value.trim(),
+    hours: document.getElementById("bHours").value.trim(),
+    location: document.getElementById("bLocation").value.trim(),
+    welcome: document.getElementById("bWelcome").value.trim()
+  };
+  save(); renderHeader(); toast("Datos del negocio guardados.");
+}
+function exportData(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mitienda-respaldo.json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  toast("Respaldo descargado.");
+}
+function importData(file){
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try {
+      var data = JSON.parse(reader.result);
+      if (!data.business || !Array.isArray(data.products)) throw new Error("formato");
+      state = data; if (!Array.isArray(state.cart)) state.cart = [];
+      if (!Array.isArray(state.orders)) state.orders = [];
+      if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
+      state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
+      save(); fillBusinessForm(); renderAll(); toast("Respaldo importado.");
+    } catch(e){ toast("Ese archivo no es un respaldo válido."); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Arranque ---------- */
+function renderAll(){ renderHeader(); renderChips(); renderGrid(); renderCart(); renderCartBadge(); renderAdmin(); renderOrders(); renderAgenda(); }
+function init(){
+  load();
+  var btns = document.querySelectorAll("nav.tabs button");
+  for (var i=0;i<btns.length;i++){ (function(b){ b.addEventListener("click", function(){ switchTab(b.getAttribute("data-tab")); }); })(btns[i]); }
+  document.getElementById("searchInput").addEventListener("input", renderGrid);
+  document.getElementById("qtyMinus").addEventListener("click", function(){ if (modalQty>1){ modalQty--; document.getElementById("qtyVal").textContent = modalQty; } });
+  document.getElementById("qtyPlus").addEventListener("click", function(){ modalQty++; document.getElementById("qtyVal").textContent = modalQty; });
+  document.getElementById("closeModal").addEventListener("click", closeModalFn);
+  document.getElementById("productModal").addEventListener("click", function(e){ if (e.target === this) closeModalFn(); });
+  document.getElementById("addToCart").addEventListener("click", function(){ if (modalProductId){ addToCart(modalProductId, modalQty); closeModalFn(); toast("Agregado al carrito."); } });
+  document.getElementById("sendWhatsApp").addEventListener("click", sendWhatsApp);
+  document.getElementById("saveOrder").addEventListener("click", saveOrderOnly);
+  document.getElementById("calPrev").addEventListener("click", function(){ agendaMonth--; if (agendaMonth < 0){ agendaMonth = 11; agendaYear--; } renderAgenda(); });
+  document.getElementById("calNext").addEventListener("click", function(){ agendaMonth++; if (agendaMonth > 11){ agendaMonth = 0; agendaYear++; } renderAgenda(); });
+  document.getElementById("copyQuote").addEventListener("click", copyQuote);
+  document.getElementById("saveProduct").addEventListener("click", saveProduct);
+  document.getElementById("cancelEdit").addEventListener("click", clearForm);
+  document.getElementById("pPhoto").addEventListener("change", function(){ handlePhoto(this.files[0]); });
+  document.getElementById("saveBusiness").addEventListener("click", saveBusiness);
+  document.getElementById("exportData").addEventListener("click", exportData);
+  document.getElementById("importFile").addEventListener("change", function(){ importData(this.files[0]); });
+  document.getElementById("wipeData").addEventListener("click", function(){
+    if (confirm("¿Borrar TODOS los datos de la tienda y empezar de cero?")){ localStorage.removeItem(LS_KEY); state = seed(); save(); fillBusinessForm(); clearForm(); renderAll(); toast("Tienda reiniciada con los ejemplos."); }
+  });
+  fillBusinessForm();
+  renderAll();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+<script>
+// Registro del Service Worker para que la tienda funcione sin conexión y se pueda instalar.
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* sin SW la página sigue funcionando en línea */ });
+  });
+}
+</script>
+</body>
+</html>
