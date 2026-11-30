@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carga única V1 → V2 — Mi Tienda Digital</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f5;color:#14342a;margin:0;padding:20px}
+  .card{background:#fff;border-radius:14px;padding:20px;max-width:560px;margin:0 auto 16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  h1{font-size:20px;margin:0 0 6px} h2{font-size:16px;margin:0 0 10px}
+  p{font-size:14px;line-height:1.5;color:#3c554b}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+  input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #c9d4cf;border-radius:9px;font-size:15px}
+  button{background:#177a4c;color:#fff;border:0;border-radius:9px;padding:12px 16px;font-size:15px;font-weight:700;width:100%;margin-top:14px;cursor:pointer}
+  button:disabled{opacity:.5}
+  .ghost{background:#e8efec;color:#14532d}
+  #log{white-space:pre-wrap;font-size:13px;background:#0f241c;color:#b9f4d4;border-radius:10px;padding:12px;min-height:60px}
+  .warn{background:#fff7e0;border:1px solid #e8cf7a;border-radius:10px;padding:10px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Carga única de la V1 a la V2</h1>
+  <p>Esta página sirve una sola vez: entra con tu cuenta de dueño, elige el respaldo JSON de tu tienda de la V1 y tus datos del negocio y tus productos se suben a tu tienda en la nube. Carga pensada para la tienda Calo Exteriores Muebles.</p>
+  <p class="warn"><b>Ojo:</b> la carga AGREGA los productos a tu tienda. Si la corres dos veces, se duplican. Primero crea tu tienda en la app V2 y después corre esta carga una sola vez.</p>
+</div>
+
+<div class="card" id="loginCard">
+  <h2>1. Entra con tu cuenta de dueño</h2>
+  <label>Correo</label>
+  <input type="email" id="email" autocomplete="username">
+  <label>Contraseña</label>
+  <input type="password" id="pass" autocomplete="current-password">
+  <button id="loginBtn">Entrar</button>
+  <p id="loginMsg"></p>
+</div>
+
+<div class="card" id="importCard" style="display:none">
+  <h2>2. Elige el respaldo de la V1</h2>
+  <p id="storeInfo"></p>
+  <label>Archivo de respaldo (JSON)</label>
+  <input type="file" id="file" accept="application/json">
+  <p id="fileInfo"></p>
+  <button id="importBtn" disabled>Subir datos y productos a mi tienda</button>
+  <button class="ghost" id="logoutBtn">Salir</button>
+</div>
+
+<div class="card">
+  <h2>Registro</h2>
+  <div id="log">Esperando…</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+var firebaseConfig = {
+  apiKey: "AIzaSyB4CqyU6FcQxqIDJB5aexLsWFY0ivJs5wc",
+  authDomain: "mi-tienda-digital-bf6fd.firebaseapp.com",
+  projectId: "mi-tienda-digital-bf6fd",
+  storageBucket: "mi-tienda-digital-bf6fd.firebasestorage.app",
+  messagingSenderId: "1085478266080",
+  appId: "1:1085478266080:web:2d0ff58bba887451b29c85"
+};
+firebase.initializeApp(firebaseConfig);
+var auth = firebase.auth();
+var db = firebase.firestore();
+
+var myStore = null;   // { id, data }
+var backup = null;    // respaldo V1 parseado
+
+function log(msg){
+  var el = document.getElementById("log");
+  if (el.textContent === "Esperando…") el.textContent = "";
+  el.textContent += msg + "\n";
+}
+
+document.getElementById("loginBtn").addEventListener("click", function(){
+  var email = document.getElementById("email").value.trim();
+  var pass = document.getElementById("pass").value;
+  var msg = document.getElementById("loginMsg");
+  msg.textContent = "Entrando…";
+  auth.signInWithEmailAndPassword(email, pass).then(function(){
+    msg.textContent = "";
+    log("Sesión iniciada: " + email);
+    return db.collection("stores").where("ownerUid", "==", auth.currentUser.uid).limit(1).get();
+  }).then(function(snap){
+    if (snap.empty){
+      msg.textContent = "Esta cuenta todavía no tiene tienda. Primero crea tu tienda en la app V2 y regresa aquí.";
+      log("No se encontró tienda para esta cuenta.");
+      return;
+    }
+    var doc = snap.docs[0];
+    myStore = { id: doc.id, data: doc.data() };
+    document.getElementById("storeInfo").innerHTML = "Tu tienda en la nube: <b>" + myStore.data.name + "</b> (liga: ?tienda=" + doc.id + ")";
+    document.getElementById("loginCard").style.display = "none";
+    document.getElementById("importCard").style.display = "block";
+    log("Tienda encontrada: " + myStore.data.name + " (" + doc.id + ")");
+  }).catch(function(e){
+    msg.textContent = "No se pudo entrar: " + (e && e.message ? e.message : e);
+  });
+});
+
+document.getElementById("logoutBtn").addEventListener("click", function(){ auth.signOut().then(function(){ location.reload(); }); });
+
+document.getElementById("file").addEventListener("change", function(){
+  var f = this.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try {
+      var data = JSON.parse(reader.result);
+      if (!data.business || !Array.isArray(data.products)) throw new Error("formato");
+      backup = data;
+      document.getElementById("fileInfo").innerHTML = "Respaldo listo: <b>" + data.business.name + "</b> con <b>" + data.products.length + " productos</b>.";
+      document.getElementById("importBtn").disabled = false;
+      log("Respaldo leído: " + data.business.name + ", " + data.products.length + " productos.");
+    } catch(e){
+      document.getElementById("fileInfo").textContent = "Ese archivo no es un respaldo válido de la V1.";
+      document.getElementById("importBtn").disabled = true;
+    }
+  };
+  reader.readAsText(f);
+});
+
+document.getElementById("importBtn").addEventListener("click", function(){
+  if (!myStore || !backup) return;
+  var btn = this;
+  btn.disabled = true;
+  var b = backup.business;
+  log("Actualizando los datos del negocio…");
+  db.collection("stores").doc(myStore.id).update({
+    name: b.name || myStore.data.name,
+    whatsapp: b.whatsapp || "",
+    hours: b.hours || "",
+    location: b.location || "",
+    welcome: b.welcome || "",
+    logo: b.logo || null
+  }).then(function(){
+    log("Datos del negocio actualizados.");
+    var base = Date.now();
+    var chain = Promise.resolve();
+    backup.products.forEach(function(p, i){
+      chain = chain.then(function(){
+        var prod = {
+          name: p.name || "Producto",
+          price: Number(p.price) || 0,
+          category: p.category || "General",
+          availability: p.availability || "disponible",
+          delivery: p.delivery || "",
+          desc: p.desc || "",
+          photo: p.photo || null,
+          stock: (typeof p.stock === "undefined" ? null : p.stock),
+          createdAt: base + i
+        };
+        return db.collection("stores").doc(myStore.id).collection("products").add(prod).then(function(){
+          log("Producto " + (i + 1) + " de " + backup.products.length + ": " + prod.name);
+        });
+      });
+    });
+    return chain;
+  }).then(function(){
+    log("LISTO. Ya puedes cerrar esta página y abrir tu tienda en la app V2.");
+    btn.textContent = "Carga terminada";
+  }).catch(function(e){
+    log("ERROR: " + (e && e.message ? e.message : e));
+    btn.disabled = false;
+  });
+});
+</script>
+</body>
+</html>
