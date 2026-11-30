@@ -25,6 +25,8 @@
   header.top h1{margin:0; font-size:20px; line-height:1.2}
   header.top .sub{font-size:13px; opacity:.92; margin-top:2px}
   header.top .meta{font-size:12px; opacity:.85; margin-top:2px}
+  .biz-head{display:flex; gap:12px; align-items:center}
+  #bizLogo{width:54px; height:54px; border-radius:12px; object-fit:cover; background:#fff; flex:none}
   nav.tabs{display:flex; gap:6px; background:var(--brand); padding:0 10px 10px; position:sticky; top:0; z-index:19}
   nav.tabs button{flex:1; border:0; border-radius:999px; padding:9px 4px; font-size:13.5px; font-weight:600; background:rgba(255,255,255,.18); color:#fff; cursor:pointer}
   nav.tabs button.active{background:#fff; color:var(--brand-dark)}
@@ -101,9 +103,14 @@
 </head>
 <body>
 <header class="top">
-  <h1 id="bizName">Mi Tienda Digital</h1>
-  <div class="sub" id="bizWelcome">Catálogo y pedidos por WhatsApp</div>
-  <div class="meta" id="bizMeta"></div>
+  <div class="biz-head">
+    <img id="bizLogo" alt="Logotipo del negocio" style="display:none">
+    <div>
+      <h1 id="bizName">Mi Tienda Digital</h1>
+      <div class="sub" id="bizWelcome">Catálogo y pedidos por WhatsApp</div>
+      <div class="meta" id="bizMeta"></div>
+    </div>
+  </div>
 </header>
 <nav class="tabs">
   <button data-tab="tienda" class="active">Tienda</button>
@@ -217,6 +224,10 @@
       <h3>Datos del negocio</h3>
       <label>Nombre del negocio</label>
       <input type="text" id="bName" placeholder="Ej. Mueblería Los Cavazos">
+      <label>Logotipo del negocio</label>
+      <input type="file" id="bLogo" accept="image/*">
+      <img class="photo-preview" id="logoPreview" alt="Vista previa del logotipo">
+      <button class="btn ghost block" id="removeLogo" style="display:none">Quitar logotipo</button>
       <label>WhatsApp del negocio (10 dígitos, con código de país si es fuera de México)</label>
       <input type="tel" id="bWhats" placeholder="Ej. 8181234567">
       <label>Horario</label>
@@ -269,6 +280,7 @@ var currentCategory = "Todo";
 var modalProductId = null;
 var modalQty = 1;
 var pendingPhoto = null; // dataURL de la foto en el formulario
+var pendingLogo = null; // dataURL del logotipo en configuración
 
 function uid(){ return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function money(n){ return "$" + Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:2, maximumFractionDigits:2}); }
@@ -288,7 +300,7 @@ function effAvail(p){ return (p.stock !== null && typeof p.stock !== "undefined"
 
 function seed(){
   return {
-    business: { name:"Mi Tienda (ejemplo)", whatsapp:"", hours:"Lun a Sáb 9:00 a 19:00", location:"Santiago, N.L.", welcome:"Catálogo y pedidos por WhatsApp" },
+    business: { name:"Mi Tienda (ejemplo)", whatsapp:"", hours:"Lun a Sáb 9:00 a 19:00", location:"Santiago, N.L.", welcome:"Catálogo y pedidos por WhatsApp", logo:null },
     products: [
       { id:uid(), name:"Producto de ejemplo 1", price:499, category:"General", availability:"disponible", delivery:"Entrega inmediata", desc:"Este es un producto de ejemplo. Edítalo o bórralo desde la pestaña Productos y agrega los tuyos.", photo:null, stock:4 },
       { id:uid(), name:"Producto de ejemplo 2", price:1299, category:"General", availability:"bajo-pedido", delivery:"Se fabrica en 5 días", desc:"Segundo ejemplo: así se ve un producto bajo pedido, con su tiempo de fabricación.", photo:null, stock:null },
@@ -306,6 +318,7 @@ function load(){
     else { state = seed(); save(); }
   } catch(e){ state = seed(); }
   if (!Array.isArray(state.cart)) state.cart = [];
+  if (typeof state.business.logo === "undefined") state.business.logo = null;
   if (!Array.isArray(state.orders)) state.orders = [];
   if (typeof state.seq !== "number") state.seq = state.orders.length + 1;
   state.products.forEach(function(p){ if (typeof p.stock === "undefined") p.stock = null; });
@@ -324,6 +337,8 @@ function toast(msg){
 function renderHeader(){
   var b = state.business;
   document.getElementById("bizName").textContent = b.name || "Mi Tienda Digital";
+  var logo = document.getElementById("bizLogo");
+  if (b.logo){ logo.src = b.logo; logo.style.display = "block"; } else { logo.style.display = "none"; logo.removeAttribute("src"); }
   document.getElementById("bizWelcome").textContent = b.welcome || "Catálogo y pedidos por WhatsApp";
   var meta = [];
   if (b.hours) meta.push(b.hours);
@@ -735,6 +750,8 @@ function handlePhoto(file){
 function fillBusinessForm(){
   var b = state.business;
   document.getElementById("bName").value = b.name || "";
+  pendingLogo = b.logo || null;
+  showLogoPreview();
   document.getElementById("bWhats").value = b.whatsapp || "";
   document.getElementById("bHours").value = b.hours || "";
   document.getElementById("bLocation").value = b.location || "";
@@ -746,9 +763,35 @@ function saveBusiness(){
     whatsapp: document.getElementById("bWhats").value.trim(),
     hours: document.getElementById("bHours").value.trim(),
     location: document.getElementById("bLocation").value.trim(),
-    welcome: document.getElementById("bWelcome").value.trim()
+    welcome: document.getElementById("bWelcome").value.trim(),
+    logo: pendingLogo
   };
   save(); renderHeader(); toast("Datos del negocio guardados.");
+}
+function showLogoPreview(){
+  var pv = document.getElementById("logoPreview");
+  var rm = document.getElementById("removeLogo");
+  if (pendingLogo){ pv.src = pendingLogo; pv.style.display = "block"; rm.style.display = "block"; }
+  else { pv.style.display = "none"; pv.removeAttribute("src"); rm.style.display = "none"; }
+}
+function handleLogo(file){
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var max = 400, w = img.width, h = img.height;
+        if (w > max || h > max){ var r = Math.min(max/w, max/h); w = Math.round(w*r); h = Math.round(h*r); }
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        pendingLogo = cv.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.9);
+      } catch(e){ pendingLogo = reader.result; }
+      showLogoPreview();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
 }
 function exportData(){
   var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
@@ -796,6 +839,8 @@ function init(){
   document.getElementById("cancelEdit").addEventListener("click", clearForm);
   document.getElementById("pPhoto").addEventListener("change", function(){ handlePhoto(this.files[0]); });
   document.getElementById("saveBusiness").addEventListener("click", saveBusiness);
+  document.getElementById("bLogo").addEventListener("change", function(){ handleLogo(this.files[0]); });
+  document.getElementById("removeLogo").addEventListener("click", function(){ pendingLogo = null; document.getElementById("bLogo").value = ""; showLogoPreview(); });
   document.getElementById("exportData").addEventListener("click", exportData);
   document.getElementById("importFile").addEventListener("change", function(){ importData(this.files[0]); });
   document.getElementById("wipeData").addEventListener("click", function(){
