@@ -215,6 +215,8 @@
       <h3>Enviar pedido</h3>
       <label>Tu nombre (opcional)</label>
       <input type="text" id="customerName" placeholder="Ej. Juan Pérez">
+      <label>Comentarios (opcional)</label>
+      <textarea id="orderNote" rows="2" placeholder="Ej. Sin cebolla, sin cilantro, doble tortilla…"></textarea>
       <button class="btn wa block" id="sendWhatsApp">Enviar pedido por WhatsApp</button>
       <button class="btn brand block" id="saveOrder">Registrar pedido (sin WhatsApp)</button>
       <button class="btn ghost block" id="copyQuote">Copiar cotización</button>
@@ -920,6 +922,8 @@ function orderText(){
   state.cart.forEach(function(it){ var p = findProduct(it.id); if (p) lines.push("• " + it.qty + " × " + p.name + " — " + money(p.price*it.qty)); });
   lines.push("");
   lines.push("Total: " + money(cartTotal()));
+  var note = (document.getElementById("orderNote").value || "").trim();
+  if (note){ lines.push(""); lines.push("Comentarios: " + note); }
   lines.push("¿Me confirmas disponibilidad y entrega? ¡Gracias!");
   return lines.join("\n");
 }
@@ -933,6 +937,7 @@ function registerOrder(){
   var order = {
     id: ref.id, num: 0, createdAt: Date.now(),
     customer: (document.getElementById("customerName").value || "").trim(),
+    note: (document.getElementById("orderNote").value || "").trim(),
     items: items, total: cartTotal(), status: "pendiente", deliveryDate: ""
   };
   return db.runTransaction(function(tx){
@@ -944,6 +949,7 @@ function registerOrder(){
     });
   }).then(function(){
     state.cart = [];
+    var nt = document.getElementById("orderNote"); if (nt) nt.value = "";
     renderCart(); renderCartBadge();
     return order;
   }).catch(function(e){ dbFail(e); return null; });
@@ -1015,6 +1021,7 @@ function orderCardHTML(o){
   }).join("");
   return '<div class="order-head"><b>Pedido #' + o.num + '</b><span class="p-small">' + fmtDateTime(o.createdAt) + '</span></div>' +
     '<div class="p-small">' + (o.customer ? esc(o.customer) : "Sin nombre") + '</div>' +
+    (o.note ? '<div class="p-small">📝 ' + esc(o.note) + '</div>' : '') +
     '<div class="order-items">' + items + '</div>' +
     '<div class="total-row" style="padding-top:2px"><span>Total</span><span>' + money(o.total) + '</span></div>' +
     '<label>Fecha de entrega</label>' +
